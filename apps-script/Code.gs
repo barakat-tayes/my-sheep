@@ -1,0 +1,69 @@
+/** مرعى: مخطط جداول وعمليات أساسية لـ Google Sheets. */
+const SHEET_SCHEMA = {
+  Sheep: ['id','sex','breed','pen','purchaseDate','purchaseCost','status','deathDate','soldDate','notes'],
+  Weights: ['id','sheepId','date','weightKg','notes'],
+  Treatments: ['id','sheepIds','kind','date','nextDate','dose','notes','status'],
+  Finance: ['id','kind','category','date','amount','description'],
+  Sales: ['id','mode','sheepIds','count','weightKg','amount','date','market'],
+  Settings: ['key','value']
+};
+
+/** Run once from the Apps Script editor attached to the target spreadsheet. */
+function setupSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.entries(SHEET_SCHEMA).forEach(([name, headers]) => {
+    let sheet = ss.getSheetByName(name);
+    if (!sheet) sheet = ss.insertSheet(name);
+    if (sheet.getLastRow() === 0) sheet.appendRow(headers);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#315d42').setFontColor('#ffffff');
+    sheet.autoResizeColumns(1, headers.length);
+  });
+  return 'Sheets ready';
+}
+
+/** Internal helper to read tab rows as objects. */
+function readTable_(name) {
+  const headers = SHEET_SCHEMA[name];
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(1, 1, sheet.getLastRow(), headers.length).getValues().slice(1)
+    .filter(row => row.some(value => value !== ''))
+    .map(row => Object.fromEntries(headers.map((key, i) => [key, row[i]])));
+}
+
+/** Basic snapshot used by the UI after access is configured. */
+function getAppData() {
+  return Object.fromEntries(Object.keys(SHEET_SCHEMA).map(name => [name, readTable_(name)]));
+}
+
+/** Add or update a record by id. sheetName must be one of the schema tabs. */
+function saveRecord(sheetName, record) {
+  if (!SHEET_SCHEMA[sheetName]) throw new Error('Unknown table');
+  if (!record || !record.id) throw new Error('Record id is required');
+  const headers = SHEET_SCHEMA[sheetName];
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  const values = headers.map(key => record[key] == null ? '' : record[key]);
+  const last = sheet.getLastRow();
+  if (last >= 2) {
+    const ids = sheet.getRange(2, 1, last - 1, 1).getDisplayValues().flat();
+    const index = ids.indexOf(String(record.id));
+    if (index >= 0) {
+      sheet.getRange(index + 2, 1, 1, headers.length).setValues([values]);
+      return {ok: true, action: 'updated'};
+    }
+  }
+  sheet.appendRow(values);
+  return {ok: true, action: 'created'};
+}
+
+function deleteRecord(sheetName, id) {
+  if (!SHEET_SCHEMA[sheetName]) throw new Error('Unknown table');
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  if (sheet.getLastRow() < 2) return {ok: false, action: 'not-found'};
+  const ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues().flat();
+  const index = ids.indexOf(String(id));
+  if (index < 0) return {ok: false, action: 'not-found'};
+  sheet.deleteRow(index + 2);
+  return {ok: true, action: 'deleted'};
+}
