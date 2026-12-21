@@ -49,8 +49,25 @@ function saveStateSnapshot(snapshot) {
     const row = ['appState', JSON.stringify(snapshot || {})];
     if (index >= 0) sheet.getRange(index + 2, 1, 1, 2).setValues([row]);
     else sheet.appendRow(row);
+    writeStructuredTables_(snapshot || {});
     return {ok: true};
   } finally { lock.releaseLock(); }
+}
+
+/** Mirror the browser collections into readable domain tabs. */
+function writeStructuredTables_(state) {
+  const toRows = {
+    Sheep: (state['mar3a-sheep'] || []).filter(x => x && x._sheep).map(x => [x.id,x.sex,x.breed,x.pen,x.date,x.purchase,x.status,x.deathDate || '',x.status === 'مباع' ? x.saleDate || '' : '',x.notes || '']),
+    Weights: (state['mar3a-weights'] || []).map((x,i) => [String(Date.now())+'-'+i,x[0] || '',x[1] || '',x[2] || '',x[3] || '']),
+    Treatments: (state['mar3a-care'] || []).map((x,i) => [String(Date.now())+'-'+i,x[0] || '',x[1] || '',x[2] || '',x[3] || '',x[4] || '',x[5] || '',x[6] || '']),
+    Finance: (state['mar3a-finance'] || []).filter(x => x && x._finance).map((x,i) => [String(i+1),x.kind,x.category,x.date,x.amount,x.description]),
+    Sales: (state['mar3a-sales'] || []).filter(Array.isArray).map((x,i) => [String(i+1),x[0],x[1],x[2],x[3],x[4],x[5],x[6]])
+  };
+  Object.entries(toRows).forEach(([name, records]) => {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+    if (sheet.getLastRow() > 1) sheet.getRange(2,1,sheet.getLastRow()-1,SHEET_SCHEMA[name].length).clearContent();
+    if (records.length) sheet.getRange(2,1,records.length,SHEET_SCHEMA[name].length).setValues(records);
+  });
 }
 
 /** Internal helper to read tab rows as objects. */
