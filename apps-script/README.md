@@ -19,4 +19,16 @@
 4. شغّل `setupSheets()` مرة واحدة ووافق على صلاحيات Google.
 5. افحص أن الأوراق الست ظهرت بعناوين الأعمدة.
 
-الواجهة المنشورة على GitHub ما زالت تستخدم تخزين المتصفح. لا تضع رابط نشر Apps Script عامًا في الواجهة قبل إكمال طبقة الوصول والمزامنة، لأن ذلك قد يتيح للزوار قراءة بيانات الملف أو تعديلها. نشر Apps Script ومزامنته مع الواجهة خطوة منفصلة لم تُنفّذ بعد.
+واجهة Apps Script تقرأ وتحفظ بيانات التطبيق عبر `google.script.run`. تحفظ نسخة حالة التطبيق في `Settings` وتكتب السجلات المرتبة في أوراقها المختصة.
+
+## النشر التلقائي من GitHub
+
+يوجد workflow في `.github/workflows/deploy-apps-script.yml`. بعد إعداد أسرار المستودع، كل دفع إلى `main` يرفع ملفات Apps Script ويحدّث نشر الويب نفسه.
+
+أضف الأسرار الثلاثة في GitHub: **Settings > Secrets and variables > Actions > New repository secret**:
+
+- `CLASP_SCRIPT_ID`: معرّف المشروع من عنوان محرر Apps Script، بين `/projects/` و`/edit`.
+- `CLASP_DEPLOYMENT_ID`: الجزء بين `/s/` و`/exec` في رابط نشر التطبيق.
+- `CLASPRC_JSON`: بيانات clasp التي ينشئها `clasp login` لحساب Google مالك المشروع. لا تضعها في الملفات أو المحادثة؛ خزّنها فقط كـ GitHub Actions secret.
+
+بعد حفظ الأسرار، اختبر من **Actions > Deploy Apps Script > Run workflow**. إذا نجح التشغيل، فكل تحديث لاحق لملفات `apps-script/` على فرع `main` ينشر نسخة جديدة على رابط `/exec` نفسه. Google لا يسحب الملفات من GitHub تلقائيًا؛ هذا الـ workflow هو الذي يزامنها.
