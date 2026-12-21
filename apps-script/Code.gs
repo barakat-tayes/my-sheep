@@ -7,10 +7,12 @@ const SHEET_SCHEMA = {
   Sales: ['id','mode','sheepIds','count','weightKg','amount','date','market'],
   Settings: ['key','value']
 };
+const SPREADSHEET_ID = '1Reeko__s_152ttxKuv-ar28VDGgAoaQoE_RNsWZKGTU';
+function spreadsheet_() { return SpreadsheetApp.openById(SPREADSHEET_ID); }
 
 /** Run once from the Apps Script editor attached to the target spreadsheet. */
 function setupSheets() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = spreadsheet_();
   Object.entries(SHEET_SCHEMA).forEach(([name, headers]) => {
     let sheet = ss.getSheetByName(name);
     if (!sheet) sheet = ss.insertSheet(name);
@@ -30,7 +32,7 @@ function doGet() {
 
 /** Read the browser app's saved collections from the Settings tab. */
 function loadStateSnapshot() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Settings');
+  const sheet = spreadsheet_().getSheetByName('Settings');
   if (!sheet || sheet.getLastRow() < 2) return {};
   const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
   const row = rows.find(item => item[0] === 'appState');
@@ -43,7 +45,7 @@ function saveStateSnapshot(snapshot) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Settings');
+    const sheet = spreadsheet_().getSheetByName('Settings');
     const rows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues() : [];
     const index = rows.findIndex(item => item[0] === 'appState');
     const row = ['appState', JSON.stringify(snapshot || {})];
@@ -64,7 +66,7 @@ function writeStructuredTables_(state) {
     Sales: (state['mar3a-sales'] || []).filter(Array.isArray).map((x,i) => [String(i+1),x[0],x[1],x[2],x[3],x[4],x[5],x[6]])
   };
   Object.entries(toRows).forEach(([name, records]) => {
-    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+    const sheet = spreadsheet_().getSheetByName(name);
     if (sheet.getLastRow() > 1) sheet.getRange(2,1,sheet.getLastRow()-1,SHEET_SCHEMA[name].length).clearContent();
     if (records.length) sheet.getRange(2,1,records.length,SHEET_SCHEMA[name].length).setValues(records);
   });
@@ -90,7 +92,7 @@ function saveRecord(sheetName, record) {
   if (!SHEET_SCHEMA[sheetName]) throw new Error('Unknown table');
   if (!record || !record.id) throw new Error('Record id is required');
   const headers = SHEET_SCHEMA[sheetName];
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  const sheet = spreadsheet_().getSheetByName(sheetName);
   const values = headers.map(key => record[key] == null ? '' : record[key]);
   const last = sheet.getLastRow();
   if (last >= 2) {
@@ -107,7 +109,7 @@ function saveRecord(sheetName, record) {
 
 function deleteRecord(sheetName, id) {
   if (!SHEET_SCHEMA[sheetName]) throw new Error('Unknown table');
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  const sheet = spreadsheet_().getSheetByName(sheetName);
   if (sheet.getLastRow() < 2) return {ok: false, action: 'not-found'};
   const ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues().flat();
   const index = ids.indexOf(String(id));
