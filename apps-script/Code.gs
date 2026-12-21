@@ -22,6 +22,37 @@ function setupSheets() {
   return 'Sheets ready';
 }
 
+/** Serve the app from Apps Script so it can call google.script.run safely. */
+function doGet() {
+  setupSheets();
+  return HtmlService.createHtmlOutputFromFile('index').setTitle('مرعى | إدارة التسمين');
+}
+
+/** Read the browser app's saved collections from the Settings tab. */
+function loadStateSnapshot() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Settings');
+  if (!sheet || sheet.getLastRow() < 2) return {};
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
+  const row = rows.find(item => item[0] === 'appState');
+  if (!row || !row[1]) return {};
+  try { return JSON.parse(row[1]); } catch (error) { return {}; }
+}
+
+/** Persist app collections in one JSON cell while the UI schema stabilizes. */
+function saveStateSnapshot(snapshot) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Settings');
+    const rows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues() : [];
+    const index = rows.findIndex(item => item[0] === 'appState');
+    const row = ['appState', JSON.stringify(snapshot || {})];
+    if (index >= 0) sheet.getRange(index + 2, 1, 1, 2).setValues([row]);
+    else sheet.appendRow(row);
+    return {ok: true};
+  } finally { lock.releaseLock(); }
+}
+
 /** Internal helper to read tab rows as objects. */
 function readTable_(name) {
   const headers = SHEET_SCHEMA[name];
